@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { motion, MotionConfig } from 'motion/react';
-import { BarChart3, Copy, Check } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import { motion, MotionConfig } from "motion/react";
+import { BarChart3, Copy, Check } from "lucide-react";
 import {
   DEFAULT_SESSION_LABEL,
   SAMPLES,
@@ -12,36 +12,40 @@ import {
   createPendingResult,
   buildSentimentResultFromApi,
   escapeRegExp,
-} from '@/lib/sentiment';
+} from "@/lib/sentiment";
 import {
   checkBackendHealth,
   predictSentiment,
   SentimentApiError,
-} from '@/lib/sentimentApi';
-import InputAnalyzerWindow from '@/components/InputAnalyzerWindow';
-import ScoreMeterWindow from '@/components/ScoreMeterWindow';
-import KeywordsScanWindow from '@/components/KeywordsScanWindow';
+} from "@/lib/sentimentApi";
+import InputAnalyzerWindow from "@/components/InputAnalyzerWindow";
+import ScoreMeterWindow from "@/components/ScoreMeterWindow";
+import KeywordsScanWindow from "@/components/KeywordsScanWindow";
+import EvaluationDasboard from "@/components/EvaluationDasboard";
 
-const STORAGE_KEY = 'sentios_dramabox_history_v2';
+type ActiveModule = "analisis" | "evaluasi";
 
-type EngineStatus = 'checking' | 'ready' | 'offline';
+const STORAGE_KEY = "sentios_dramabox_history_v2";
+
+type EngineStatus = "checking" | "ready" | "offline";
 
 const INITIAL_TEXT = SAMPLES.positif.text;
 const INITIAL_LABEL = DEFAULT_SESSION_LABEL;
 const INITIAL_RESULT = createPendingResult(INITIAL_TEXT);
 
 export default function SentiWorkspace() {
+  const [activeModule, setActiveModule] = useState<ActiveModule>("analisis");
   const [text, setText] = useState<string>(INITIAL_TEXT);
   const [sessionLabel, setSessionLabel] = useState<string>(INITIAL_LABEL);
   const [result, setResult] = useState<SentimentResult>(INITIAL_RESULT);
-  const [engineStatus, setEngineStatus] = useState<EngineStatus>('checking');
+  const [engineStatus, setEngineStatus] = useState<EngineStatus>("checking");
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
   const [history, setHistory] = useState<HistoryEntry[]>([
     {
-      id: 'initial',
+      id: "initial",
       text: INITIAL_TEXT,
       sessionLabel: INITIAL_LABEL,
       result: INITIAL_RESULT,
@@ -57,15 +61,15 @@ export default function SentiWorkspace() {
 
     checkBackendHealth(controller.signal)
       .then((health) => {
-        if (health?.status === 'ready') {
-          setEngineStatus('ready');
+        if (health?.status === "ready") {
+          setEngineStatus("ready");
         } else {
-          setEngineStatus('offline');
+          setEngineStatus("offline");
         }
       })
       .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setEngineStatus('offline');
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setEngineStatus("offline");
       });
 
     return () => controller.abort();
@@ -80,10 +84,10 @@ export default function SentiWorkspace() {
           if (Array.isArray(parsed) && parsed.length > 0) {
             const validEntries = parsed.filter(
               (e) =>
-                typeof e?.text === 'string' &&
-                typeof e?.sessionLabel === 'string' &&
+                typeof e?.text === "string" &&
+                typeof e?.sessionLabel === "string" &&
                 e?.result &&
-                typeof e.result.score === 'number'
+                typeof e.result.score === "number",
             );
             if (validEntries.length > 0) {
               const latest = validEntries[validEntries.length - 1];
@@ -138,7 +142,7 @@ export default function SentiWorkspace() {
         return next;
       });
     },
-    [historyIndex, persistHistory]
+    [historyIndex, persistHistory],
   );
 
   const handleTextChange = (value: string) => {
@@ -157,9 +161,9 @@ export default function SentiWorkspace() {
   };
 
   const handleClear = () => {
-    setText('');
+    setText("");
     setApiError(null);
-    setResult(createPendingResult(''));
+    setResult(createPendingResult(""));
     textareaRef.current?.focus();
   };
 
@@ -167,7 +171,7 @@ export default function SentiWorkspace() {
     const trimmed = text.trim();
     if (!trimmed) {
       setApiError(
-        'Teks ulasan tidak boleh kosong. Masukkan ulasan Dramabox terlebih dahulu.'
+        "Teks ulasan tidak boleh kosong. Masukkan ulasan Dramabox terlebih dahulu.",
       );
       textareaRef.current?.focus();
       return;
@@ -180,17 +184,17 @@ export default function SentiWorkspace() {
       const data = await predictSentiment(trimmed);
       const apiResult = buildSentimentResultFromApi(data);
 
-      setEngineStatus('ready');
+      setEngineStatus("ready");
       setResult(apiResult);
       pushHistory(trimmed, sessionLabel, apiResult);
     } catch (err) {
       if (err instanceof SentimentApiError && err.isNetworkError) {
-        setEngineStatus('offline');
+        setEngineStatus("offline");
       }
       setApiError(
         err instanceof Error
           ? err.message
-          : 'Gagal terhubung ke backend analisis sentimen. Pastikan server FastAPI aktif.'
+          : "Gagal terhubung ke backend analisis sentimen. Pastikan server FastAPI aktif.",
       );
     } finally {
       setIsAnalyzing(false);
@@ -226,8 +230,8 @@ export default function SentiWorkspace() {
   const handleHighlightKeyword = (word: string) => {
     const el = textareaRef.current;
     if (!el) return;
-    const match = new RegExp(`\\b${escapeRegExp(word)}\\b`, 'i').exec(text);
-    if (match && typeof match.index === 'number') {
+    const match = new RegExp(`\\b${escapeRegExp(word)}\\b`, "i").exec(text);
+    if (match && typeof match.index === "number") {
       el.focus();
       el.setSelectionRange(match.index, match.index + match[0].length);
     }
@@ -235,22 +239,22 @@ export default function SentiWorkspace() {
 
   const handleCopyReport = async () => {
     const polarityStr =
-      result.category === 'Menunggu'
-        ? '0.00'
-        : `${result.polarity > 0 ? '+' : ''}${result.polarity.toFixed(2)}`;
+      result.category === "Menunggu"
+        ? "0.00"
+        : `${result.polarity > 0 ? "+" : ""}${result.polarity.toFixed(2)}`;
     const kwList =
       result.keywords.length > 0
         ? result.keywords
-            .map((k) => `${k.word} (${k.val > 0 ? '+' : ''}${k.val})`)
-            .join(', ')
-        : '-';
+            .map((k) => `${k.word} (${k.val > 0 ? "+" : ""}${k.val})`)
+            .join(", ")
+        : "-";
     const report = [
-      `SentiOS Report — ${sessionLabel || 'Analisis Umum'}`,
-      `Skor: ${result.score}/100 (${result.category}) | Polaritas: ${polarityStr} | ${result.category === 'Netral' ? 'Keseimbangan' : 'Keyakinan'}: ${result.confidence}%`,
+      `SentiOS Report — ${sessionLabel || "Analisis Umum"}`,
+      `Skor: ${result.score}/100 (${result.category}) | Polaritas: ${polarityStr} | ${result.category === "Netral" ? "Keseimbangan" : "Keyakinan"}: ${result.confidence}%`,
       `Bobot relatif: Positif ${result.distribution.positive}% · Netral ${result.distribution.neutral}% · Negatif ${result.distribution.negative}%`,
       `Kata Kunci: ${kwList}`,
       `Ringkasan: ${result.toneSummary}`,
-    ].join('\n');
+    ].join("\n");
 
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -288,35 +292,66 @@ export default function SentiWorkspace() {
               aria-label="Menu sistem"
               className="flex flex-wrap items-center gap-2"
             >
+              <div className="flex items-center gap-1 p-1 rounded border-2 border-[#181445] bg-[#EFEBFF]">
+                <button
+                  type="button"
+                  onClick={() => setActiveModule("analisis")}
+                  aria-current={
+                    activeModule === "analisis" ? "page" : undefined
+                  }
+                  className={`px-4 py-1 rounded-sm font-label text-[12px] leading-[16px] font-bold tracking-[0.3px] transition-colors duration-100 whitespace-nowrap shrink-0 ${
+                    activeModule === "analisis"
+                      ? "bg-[#2A14B4] text-white border border-[#181445]"
+                      : "text-[#181445] hover:bg-[#E9E5FF]"
+                  }`}
+                >
+                  Analisis Teks
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveModule("evaluasi")}
+                  aria-current={
+                    activeModule === "evaluasi" ? "page" : undefined
+                  }
+                  className={`px-4 py-1 rounded-sm font-label text-[12px] leading-[16px] font-bold tracking-[0.3px] transition-colors duration-100 whitespace-nowrap shrink-0 ${
+                    activeModule === "evaluasi"
+                      ? "bg-[#2A14B4] text-white border border-[#181445]"
+                      : "text-[#181445] hover:bg-[#E9E5FF]"
+                  }`}
+                >
+                  Evaluasi &amp; Training
+                </button>
+              </div>
+
               <span
                 role="status"
                 aria-label={
-                  engineStatus === 'offline'
-                    ? 'Mesin sentimen offline'
-                    : engineStatus === 'checking'
-                    ? 'Memeriksa status mesin sentimen'
-                    : 'Mesin sentimen aktif'
+                  engineStatus === "offline"
+                    ? "Mesin sentimen offline"
+                    : engineStatus === "checking"
+                      ? "Memeriksa status mesin sentimen"
+                      : "Mesin sentimen aktif"
                 }
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container border-2 border-window-border font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-on-surface whitespace-nowrap shrink-0"
               >
                 <span
                   className={`inline-block w-2.5 h-2.5 rounded-full border border-window-border ${
-                    isAnalyzing || engineStatus === 'checking'
-                      ? 'bg-light-tertiary-container animate-pulse'
-                      : engineStatus === 'offline'
-                      ? 'bg-light-error'
-                      : 'bg-light-secondary'
+                    isAnalyzing || engineStatus === "checking"
+                      ? "bg-light-tertiary-container animate-pulse"
+                      : engineStatus === "offline"
+                        ? "bg-light-error"
+                        : "bg-light-secondary"
                   }`}
                   aria-hidden="true"
                 />
                 <span>
                   {isAnalyzing
-                    ? 'SCANNING'
-                    : engineStatus === 'offline'
-                    ? 'ENGINE OFFLINE'
-                    : engineStatus === 'checking'
-                    ? 'CHECKING...'
-                    : 'ENGINE READY'}
+                    ? "SCANNING"
+                    : engineStatus === "offline"
+                      ? "ENGINE OFFLINE"
+                      : engineStatus === "checking"
+                        ? "CHECKING..."
+                        : "ENGINE READY"}
                 </span>
               </span>
 
@@ -330,11 +365,14 @@ export default function SentiWorkspace() {
                 className="y2k-btn-shadow inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border-2 border-window-border font-label text-[14px] leading-[20px] tracking-[0.2px] font-bold transition-transform duration-100 ease-out hover:bg-light-surface-container cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copied ? (
-                  <Check className="w-4 h-4 text-light-secondary" aria-hidden="true" />
+                  <Check
+                    className="w-4 h-4 text-light-secondary"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <Copy className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>{copied ? 'Tersalin!' : 'Salin Laporan'}</span>
+                <span>{copied ? "Tersalin!" : "Salin Laporan"}</span>
               </button>
             </nav>
           </div>
@@ -342,82 +380,96 @@ export default function SentiWorkspace() {
 
         {/* Main Desktop Workspace */}
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 lg:px-8 py-6 lg:py-8 flex flex-col gap-6">
-          {/* Page Intro Banner Window */}
-          <motion.section
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-light-surface-container-lowest border-2 border-window-border rounded-md p-4 lg:p-6 y2k-window-shadow"
-          >
-            <div className="flex flex-col gap-1">
-              <span className="font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-secondary">
-                MODUL_01 // ANALISIS TEKS &amp; SKOR REAL-TIME
-              </span>
-              <h1 className="font-headline text-[32px] leading-[38px] tracking-[-0.25px] font-bold text-light-on-surface text-balance">
-                Analisis Sentimen &amp; Skor Teks
-              </h1>
-              <p className="font-body text-[14px] leading-[20px] text-light-on-surface-variant text-pretty max-w-prose">
-                Tempelkan ulasan aplikasi Dramabox (bahasa Indonesia atau
-                Inggris) untuk menghitung skor sentimen 0–100 menggunakan model
-                XLM-R dan memindai kata kunci pemicu.
-              </p>
-            </div>
+          {activeModule === "analisis" ? (
+            <>
+              {/* Page Intro Banner Window */}
+              <motion.section
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-light-surface-container-lowest border-2 border-window-border rounded-md p-4 lg:p-6 y2k-window-shadow"
+              >
+                <div className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-secondary">
+                    MODUL_01 // ANALISIS TEKS &amp; SKOR REAL-TIME
+                  </span>
+                  <h1 className="font-headline text-[32px] leading-[38px] tracking-[-0.25px] font-bold text-light-on-surface text-balance">
+                    Analisis Sentimen &amp; Skor Teks
+                  </h1>
+                  <p className="font-body text-[14px] leading-[20px] text-light-on-surface-variant text-pretty max-w-prose">
+                    Tempelkan ulasan aplikasi Dramabox (bahasa Indonesia atau
+                    Inggris) untuk menghitung skor sentimen 0–100 menggunakan
+                    model XLM-R dan memindai kata kunci pemicu.
+                  </p>
+                </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="px-4 py-2 rounded border-2 border-window-border bg-light-surface-container text-right">
-                <span className="block font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-on-surface-variant">
-                  BAHASA DETEKSI
-                </span>
-                <span className="font-label text-[14px] leading-[20px] tracking-[0.2px] font-bold text-light-primary whitespace-nowrap">
-                  {result.detectedLanguage}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="px-4 py-2 rounded border-2 border-window-border bg-light-surface-container text-right">
+                    <span className="block font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-on-surface-variant">
+                      BAHASA DETEKSI
+                    </span>
+                    <span className="font-label text-[14px] leading-[20px] tracking-[0.2px] font-bold text-light-primary whitespace-nowrap">
+                      {result.detectedLanguage}
+                    </span>
+                  </div>
+                </div>
+              </motion.section>
+
+              {/* 2-Column OS Windows Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* LEFT COLUMN (7 cols): Input Analyzer Window */}
+                <motion.section
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.22,
+                    delay: 0.04,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="lg:col-span-7"
+                >
+                  <InputAnalyzerWindow
+                    text={text}
+                    sessionLabel={sessionLabel}
+                    isAnalyzing={isAnalyzing}
+                    apiError={apiError}
+                    canGoBack={historyIndex > 0}
+                    canGoForward={historyIndex < history.length - 1}
+                    textareaRef={textareaRef}
+                    onTextChange={handleTextChange}
+                    onSessionLabelChange={setSessionLabel}
+                    onSelectSample={handleSelectSample}
+                    onClear={handleClear}
+                    onAnalyze={handleAnalyze}
+                    onHistoryBack={handleHistoryBack}
+                    onHistoryForward={handleHistoryForward}
+                    onDismissError={() => setApiError(null)}
+                  />
+                </motion.section>
+
+                {/* RIGHT COLUMN (5 cols): Score Meter + Keyword Breakdown Windows */}
+                <motion.section
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.22,
+                    delay: 0.08,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="lg:col-span-5 flex flex-col gap-6"
+                >
+                  <ScoreMeterWindow result={result} isAnalyzing={isAnalyzing} />
+                  <KeywordsScanWindow
+                    result={result}
+                    hasText={text.trim().length > 0}
+                    onHighlightKeyword={handleHighlightKeyword}
+                  />
+                </motion.section>
               </div>
-            </div>
-          </motion.section>
-
-          {/* 2-Column OS Windows Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* LEFT COLUMN (7 cols): Input Analyzer Window */}
-            <motion.section
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-7"
-            >
-              <InputAnalyzerWindow
-                text={text}
-                sessionLabel={sessionLabel}
-                isAnalyzing={isAnalyzing}
-                apiError={apiError}
-                canGoBack={historyIndex > 0}
-                canGoForward={historyIndex < history.length - 1}
-                textareaRef={textareaRef}
-                onTextChange={handleTextChange}
-                onSessionLabelChange={setSessionLabel}
-                onSelectSample={handleSelectSample}
-                onClear={handleClear}
-                onAnalyze={handleAnalyze}
-                onHistoryBack={handleHistoryBack}
-                onHistoryForward={handleHistoryForward}
-                onDismissError={() => setApiError(null)}
-              />
-            </motion.section>
-
-            {/* RIGHT COLUMN (5 cols): Score Meter + Keyword Breakdown Windows */}
-            <motion.section
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-5 flex flex-col gap-6"
-            >
-              <ScoreMeterWindow result={result} isAnalyzing={isAnalyzing} />
-              <KeywordsScanWindow
-                result={result}
-                hasText={text.trim().length > 0}
-                onHighlightKeyword={handleHighlightKeyword}
-              />
-            </motion.section>
-          </div>
+            </>
+          ) : (
+            <EvaluationDasboard />
+          )}
         </main>
 
         {/* Retro OS Bottom Status Bar */}
@@ -425,8 +477,9 @@ export default function SentiWorkspace() {
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-on-surface-variant">
             <span>SentiOS // Sentiment Scoring System</span>
             <span className="tabular-nums">
-              {history.length > 1 ? `RIWAYAT: ${history.length} • ` : ''}
-              STATUS: {engineStatus === 'offline' ? 'OFFLINE' : 'ONLINE'} • SKALA 0–100
+              {history.length > 1 ? `RIWAYAT: ${history.length} • ` : ""}
+              STATUS: {engineStatus === "offline" ? "OFFLINE" : "ONLINE"} •
+              SKALA 0–100
             </span>
           </div>
         </footer>
